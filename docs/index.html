@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人话 · renhua v0.1 — 中文写作技能与硬事实核对</title>
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --card: #ffffff;
+      --ink: #1f2328;
+      --muted: #59636e;
+      --line: #e5e0d8;
+      --accent: #1a6346;
+      --warn-bg: #fff8eb;
+      --warn-border: #e5b567;
+      --ok-bg: #eef8f3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 36px 20px 72px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.7;
+    }
+    main { max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+    h2 { font-size: 1.22rem; margin: 36px 0 12px; }
+    p { margin: 0 0 14px; }
+    .sub { color: var(--muted); font-size: 1rem; margin-bottom: 20px; }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      margin-right: 16px;
+      font-weight: 600;
+    }
+    .links a:hover { text-decoration: underline; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-weight: 600; font-size: 0.92rem; margin-bottom: 6px; }
+    textarea {
+      width: 100%;
+      min-height: 170px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.93rem;
+      resize: vertical;
+      background: #fdfcfa;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 16px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+    .result {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fcfbfa;
+      font-size: 0.92rem;
+    }
+    .result.ok { background: var(--ok-bg); border-color: #b7dfc9; }
+    .result.warn { background: var(--warn-bg); border-color: var(--warn-border); }
+    pre {
+      background: #f5f2ec;
+      padding: 14px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.88rem;
+      margin: 10px 0;
+    }
+    .prompt-header { display: flex; justify-content: space-between; align-items: center; }
+    ul { margin: 8px 0 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>人话 · renhua <span style="font-size:0.95rem;color:var(--muted);font-weight:400;">v0.1.0</span></h1>
+  <p class="sub">把中文写清楚、讲自然的写作技能与极简硬事实核对工具。不拿规则分评判文笔，既洗掉官腔与生造黑话，也防省过头写成电报哑谜腔。</p>
+  <p class="links">
+    <a href="https://github.com/goupenguin/renhua">GitHub 仓库</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/SKILL.md">SKILL.md</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/references/negative-patterns.md">六类高级 AI 腔负面标本</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/docs/evaluation.md">60 场跨模型盲审报告</a>
+  </p>
+
+  <h2>一、本地浏览器硬事实与表面路标核对（零上传）</h2>
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="srcText">原稿（可选，用于核对数字、引语、代码与限定词是否丢失）</label>
+        <textarea id="srcText" placeholder="粘贴原稿或事实记录……"></textarea>
+      </div>
+      <div>
+        <label for="revText">待检查成稿</label>
+        <textarea id="revText" placeholder="粘贴改写后的正文……"></textarea>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="btnCheck" type="button">核对事实与路标</button>
+      <button id="btnDemo" class="secondary" type="button">填入对比示例</button>
+      <span style="color:var(--muted);font-size:0.86rem;">仅做机械校对与重读提示，所有计算均在浏览器本地完成。</span>
+    </div>
+    <div id="outBox" class="result" style="display:none;"></div>
+  </div>
+
+  <h2>二、直接复制用的三段提示词</h2>
+
+  <div class="card">
+    <div class="prompt-header">
+      <strong>1. 日常问答与工作沟通</strong>
+      <button class="secondary" type="button" onclick="copyPre('p1', this)">复制</button>
+    </div>
+    <pre id="p1">请直接回答我最关心的事：先说结论或当前进展，再告诉我依据够不够、哪块还没测或什么情况下会改判。用坐桌对面聊天的平实普通话，别先寒暄夸我问题好，别套一堆小标题，也别自造词典里没有的四五字概念词。同一个人接着做事省掉多余代词，换人时点清名字。保留必要的“因为、如果、只要、约、可能、仅、计划”。说完正事就停。</pre>
+  </div>
+
+  <div class="card">
+    <div class="prompt-header">
+      <strong>2. 改稿重讲（不丢事实分寸）</strong>
+      <button class="secondary" type="button" onclick="copyPre('p2', this)">复制</button>
+    </div>
+    <pre id="p2">请把下面这段话改成清楚、自然的中文，直接交付改好的正文：
+1. 先记下原文里的数字、单位、时间、专名、直接引语、代码命令、消息来源（谁说的）以及“约、至少、可能、仅、计划、尚未”等限制词，改完一项都不能丢。直接给原数字（别自己心算放大成“近一倍”），不替没实测的方案打包票，尚未坐实或后文有反转的解释要标清“当时研究者推测”。
+2. 整段读着绕口或像哑谜时，把原稿放一边，按读者最想弄明白的先后顺序看着事实重讲。省字以顺口不歧义为界（别把“路口没探头，原因还没查清”硬砍成“路口探头还没查清”，也别为了躲套话硬凑生硬的动宾搭配）。比较句两头保持同类对齐。打比方明写“像……一样”，别硬拼新名词，也别硬塞方言俗语或成语。朗读稿遇连续动作及时断句，人物说话单独起句。
+3. 写完从中间段读到结尾，检查每段最后一句：如果删掉它既不漏条件也不少事实、只是在替读者总结人生道理或押“越…越…”韵脚，整句删掉。</pre>
+  </div>
+
+  <div class="card">
+    <div class="prompt-header">
+      <strong>3. 零背景试读挑刺（发给没看过原稿的空白窗口）</strong>
+      <button class="secondary" type="button" onclick="copyPre('p3', this)">复制</button>
+    </div>
+    <pre id="p3">请把下文当成你第一次读到的文章，只看正文，不替作者脑补：
+1. 先用三句自己的话说清：文中讲了谁做了什么事、前提或适用边界是什么、结果怎样（保留“可能、约、仅、计划”等分寸，没交代清楚的直接写“正文未交代”）。
+2. 摘出让你停下来倒回去重读、指代不清、前后口径打架（如前文把推测写成既定原因、后文又说未能复现）、或者生活中没人这么说话的原句，简短说明卡在哪儿。
+3. 标出哪一段的最后一句删掉也完全不影响理解。只挑刺，不用替我重写全文。</pre>
+  </div>
+</main>
+
+<script>
+const CLICHES = ["赋能","抓手","底层逻辑","全链路","降维打击","护城河","沉淀飞轮","综上所述","总而言之","值得注意的是","毋庸置疑","不言而喻","说白了就是","最魔幻的是","你一瞅","逗闷子","扒个精光"];
+const HEDGE_GROUPS = [
+  ["约数估算", ["大约","约","左右","大致"]],
+  ["可能性", ["大概率","可能","也许","未必","疑似"]],
+  ["排他限制", ["仅仅","仅限","仅","只限","只有","只"]],
+  ["计划未定", ["计划","打算","拟","暂时","尚未","还没"]]
+];
+
+function stripProtected(t) {
+  const codes = [];
+  let s = t.replace(/```[\s\S]*?```/g, m => { codes.push(m.trim()); return "\n"; });
+  s = s.replace(/`([^`\r\n]+)`/g, (_, c) => { codes.push(c.trim()); return " "; });
+  return { prose: s, codes: [...new Set(codes)] };
+}
+
+function extractNums(s) {
+  const m = s.replace(/,/g, "").match(/[+-]?\d+(?:\.\d+)?(?:%|℃|ms|s|MB|KB|GB)?/g) || [];
+  return [...new Set(m)];
+}
+
+function extractQuotes(s) {
+  const out = [];
+  const re = /“([^”\n]{4,160})”|「([^」\n]{4,160})」/g;
+  let m;
+  while ((m = re.exec(s)) !== null) out.push((m[1] || m[2]).trim());
+  return out;
+}
+
+document.getElementById("btnCheck").addEventListener("click", () => {
+  const srcRaw = document.getElementById("srcText").value.trim();
+  const revRaw = document.getElementById("revText").value.trim();
+  const box = document.getElementById("outBox");
+  box.style.display = "block";
+  if (!revRaw) {
+    box.className = "result warn";
+    box.textContent = "请先在右侧填入待检查的成稿。";
+    return;
+  }
+  const rev = stripProtected(revRaw);
+  const masked = rev.prose.replace(/“[^”\n]{1,120}”|「[^」\n]{1,120}」/g, " ");
+  const notes = [];
+
+  CLICHES.forEach(w => { if (masked.includes(w)) notes.push(`表面套话路标：「${w}」建议换成具体事实或普通动词`); });
+  if (/(?:不是|并非)[^。！？\n]{1,28}(?:而是|更是)/.test(masked)) notes.push("句式模具：含「不是…而是…」，看能否直接讲实际是什么");
+  if (/(?:表面[上是]?|看似)[^。！？\n]{1,24}(?:本质[上是]?|实则)/.test(masked)) notes.push("句式模具：含「表面…本质…」，建议直接摆证据");
+
+  if (srcRaw) {
+    const src = stripProtected(srcRaw);
+    const normRev = revRaw.replace(/,/g, "");
+    const droppedNums = extractNums(src.prose).filter(n => !normRev.includes(n));
+    if (droppedNums.length) notes.push(`⚠️ 原稿数字在改稿中未找到：${droppedNums.join(", ")}`);
+    const droppedQuotes = extractQuotes(src.prose).filter(q => !revRaw.includes(q));
+    if (droppedQuotes.length) notes.push(`⚠️ 原稿直接引语发生变动：「${droppedQuotes.join("」「")}」`);
+    const droppedCodes = src.codes.filter(c => !revRaw.includes(c));
+    if (droppedCodes.length) notes.push(`⚠️ 原稿代码标识缺失：${droppedCodes.join(", ")}`);
+    HEDGE_GROUPS.forEach(([name, words]) => {
+      const inSrc = words.some(w => src.prose.includes(w));
+      const inRev = words.some(w => rev.prose.includes(w));
+      if (inSrc && !inRev) notes.push(`⚠️ 原稿中的【${name}】限定语气消失，请核对是否把分寸说满了`);
+    });
+  }
+
+  if (!notes.length) {
+    box.className = "result ok";
+    box.innerHTML = "✅ 表面未见明显套话路标，可提取的数字、引语、代码与限定词组均未丢失。<br><span style='color:var(--muted)'>提醒：机器核对通过不等于文章自然，重要稿件仍请通读中段指代与每段末句，或用下方「零背景试读挑刺」发给新窗口盲读一遍。</span>";
+  } else {
+    box.className = "result warn";
+    box.innerHTML = "<strong>建议复核以下位置：</strong><ul>" + notes.map(n => `<li>${n}</li>`).join("") + "</ul>";
+  }
+});
+
+document.getElementById("btnDemo").addEventListener("click", () => {
+  document.getElementById("srcText").value = "据印厂老周口头估计，如果今晚 8 点前定稿，首批约 300 册样书仅计划在周六试印（型号 `A5-80g`），纸张克重尚未最后核准。";
+  document.getElementById("revText").value = "值得注意的是，今晚 8 点前定稿，首批 300 册样书周末就能全面赋能开印。";
+  document.getElementById("btnCheck").click();
+});
+
+function copyPre(id, btn) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent);
+  const old = btn.textContent;
+  btn.textContent = "已复制";
+  setTimeout(() => { btn.textContent = old; }, 1200);
+}
+</script>
+</body>
+</html>

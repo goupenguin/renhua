@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "renhua"
+version = "0.1.0"
+description = "把中文写清楚、讲自然的写作技能与极简事实核对工具"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "goupenguin"}]
+dependencies = []
+
+[project.urls]
+Homepage = "https://goupenguin.github.io/renhua/"
+Repository = "https://github.com/goupenguin/renhua"
+
+[project.scripts]
+renhua = "renhua.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["renhua*"]

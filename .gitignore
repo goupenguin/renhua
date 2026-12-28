@@ -1,0 +1,16 @@
+# Byte-compiled / packaging
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+
+# Local SQLite arena ledger, seed tasks & private voice profiles (never shipped)
+data/
+arena_runs/
+local_voices/
+*.private.json
+*.private.md
+.renhua_local/
