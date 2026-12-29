@@ -5,31 +5,24 @@ import re
 from .facts import strip_protected
 
 REGISTERS = ("chat", "book", "social", "readaloud", "tech")
-
-# 确定性表面套话与夸张黑话（正规学科术语自动豁免）
 LEGIT_TERMS = (
     "闭环控制", "控制闭环", "反馈闭环", "闭环系统",
-    "数据颗粒度", "时间颗粒度", "统计颗粒度",
-    "机器人抓手", "机械抓手", "机械臂抓手",
+    "数据颗粒度", "时间颗粒度", "统计颗粒度", "机器人抓手", "机械抓手", "机械臂抓手",
 )
-
 CLICHE_WORDS = (
     "赋能", "抓手", "底层逻辑", "全链路", "降维打击", "垂直护城河", "沉淀飞轮",
     "单调收敛门禁", "四族六路", "满配拉满", "脱胎换骨", "磨刀砍柴",
     "综上所述", "总而言之", "归根结底", "值得注意的是", "值得一提的是",
     "毋庸置疑", "不言而喻", "不禁让人深思", "具有深远的意义",
 )
-
 PSEUDO_COLLOQUIAL = (
     "说白了就是", "最魔幻的是", "不得不说", "干货满满", "挺上头的", "被劝退了",
     "你一瞅", "逗闷子", "扒个精光", "扒得干干净净", "轴劲儿",
 )
-
 READER_META_LEAKS = (
     "SKILL.md", "PROMPT.md", "html_render", "html_preview", "slop_scorer",
-    "renhua scan", "renhua check", "去 AI 味", "去AI味", "方案 C", "2x Retina",
+    "renhua scan", "renhua check", "renhua ledger", "去 AI 味", "去AI味", "方案 C", "2x Retina",
 )
-
 PATTERNS = (
     ("not_x_but_y", "少套『不是…而是…』模具，直接讲实际是什么", re.compile(r"(?:不是|并非|不只是)[^。！？\n]{1,28}(?:而是|更是)")),
     ("surface_essence", "少套『表面…本质…』，直接摆证据", re.compile(r"(?:表面[上是]?|看似)[^。！？\n]{1,24}(?:本质[上是]?|实则)")),
@@ -39,7 +32,6 @@ PATTERNS = (
     ("event_it", "避免欧化『；它提醒/。它说明』用它指代整件事", re.compile(r"(?:[；;]\s*(?:可|但)?它|[。！？]\s*它(?:提醒|告诉|说明|深刻揭示))")),
     ("literary_wrap", "去掉『那份/那种…的』翻译腔外壳，直接写动作", re.compile(r"那(?:份|种|股|抹)[^，。！？\n]{2,14}的[\u4e00-\u9fff]{2,4}")),
 )
-
 RE_LIST_MOLD = re.compile(r"[:：]\s*(?:拆的是|本质是|核心是|关键在于)")
 RE_QUOTED_SPAN = re.compile(r"“[^”\n]{1,120}”|「[^」\n]{1,120}」|\"[^\"\n]{1,120}\"")
 
@@ -48,24 +40,18 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
     """扫描文本中的表面机器腔信号并生成中后段通读提问。"""
     if register not in REGISTERS:
         raise ValueError(f"未知语域: {register}（可选: {', '.join(REGISTERS)}）")
-
     prose, _, _ = strip_protected(text)
-    lines = prose.splitlines()
     zh_chars = len(re.findall(r"[\u4e00-\u9fff]", prose))
     unit_k = max(0.5, zh_chars / 1000.0)
+    signals, mold_lines = [], 0
 
-    signals: list[dict] = []
-    mold_lines = 0
-
-    for line_no, raw_line in enumerate(lines, 1):
+    for line_no, raw_line in enumerate(prose.splitlines(), 1):
         line = raw_line.strip()
         if not line:
             continue
         masked = RE_QUOTED_SPAN.sub(" ", line)
         for term in LEGIT_TERMS:
-            if term in masked:
-                masked = masked.replace(term, " ")
-
+            masked = masked.replace(term, " ") if term in masked else masked
         for w in CLICHE_WORDS:
             if w in masked:
                 signals.append({"line": line_no, "kind": "cliche", "token": w, "hint": "换成具体事实或普通动词", "excerpt": line[:80]})
@@ -75,8 +61,7 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
         for kind, hint, pat in PATTERNS:
             for m in pat.finditer(masked):
                 signals.append({"line": line_no, "kind": kind, "token": m.group(0)[:24], "hint": hint, "excerpt": line[:80]})
-        if RE_LIST_MOLD.search(masked):
-            mold_lines += 1
+        mold_lines += int(bool(RE_LIST_MOLD.search(masked)))
         if reader_mode:
             for leak in READER_META_LEAKS:
                 if leak in raw_line:
@@ -85,12 +70,9 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
     if mold_lines >= 3:
         signals.append({"line": 1, "kind": "parallel_mold", "token": f"连续 {mold_lines} 处", "hint": "列表反复套用『：拆的是/本质是』同一模具，拆开按事实重讲", "excerpt": ""})
 
-    semicolons = prose.count("；")
-    dashes = prose.count("——")
+    semi_per_k = round(prose.count("；") / unit_k, 2)
+    dash_per_k = round(prose.count("——") / unit_k, 2)
     exclaims = prose.count("！") + prose.count("!")
-    semi_per_k = round(semicolons / unit_k, 2)
-    dash_per_k = round(dashes / unit_k, 2)
-
     if semi_per_k > 3.2:
         signals.append({"line": 1, "kind": "semicolon_dense", "token": f"{semi_per_k}/千字", "hint": "分号对称句偏密，检查是否掉进了水泥板排比", "excerpt": ""})
     if dash_per_k > 6.5:
@@ -107,39 +89,18 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
     else:
         cv = 0.5
 
-    # 长文中后段通读提问（提醒人或主模型重读最容易塌陷的位置）
     reading_prompts = []
     if len(paragraphs) >= 3:
-        mid_idx = len(paragraphs) // 2
-        reading_prompts.append({
-            "position": "中段抽检",
-            "excerpt": paragraphs[mid_idx][:90],
-            "question": "单看这一段，清楚是谁在做什么、跟谁比较吗？有没有省过头变成哑谜？",
-        })
-        reading_prompts.append({
-            "position": "结尾抽检",
-            "excerpt": paragraphs[-1][-90:],
-            "question": "把最后一句挡住，会漏掉限制条件或结果吗？如果只是替读者升华道理，删掉它。",
-        })
+        reading_prompts = [
+            {"position": "中段抽检", "excerpt": paragraphs[len(paragraphs) // 2][:90], "question": "单看这一段，清楚是谁在做什么、跟谁比较吗？有没有省过头变成哑谜？"},
+            {"position": "结尾抽检", "excerpt": paragraphs[-1][-90:], "question": "把最后一句挡住，会漏掉限制条件或结果吗？如果只是替读者升华道理，删掉它。"},
+        ]
 
-    # 仅保留供老脚本过渡的兼容表面指标，CLI 默认不展示分数以免误导写作者凑分
     leak_cnt = sum(1 for s in signals if s["kind"] == "reader_leak")
-    compat_score = max(0.0, round(100.0 - (len(signals) - leak_cnt) * 4.5 - leak_cnt * 15.0, 1))
-
     return {
-        "register": register,
-        "zh_chars": zh_chars,
-        "signal_count": len(signals),
-        "has_reader_leak": leak_cnt > 0,
-        "signals": signals,
-        "reading_prompts": reading_prompts,
-        "metrics": {
-            "sentence_count": len(sents),
-            "sentence_cv": cv,
-            "semicolon_per_1k": semi_per_k,
-            "dash_per_1k": dash_per_k,
-            "exclaim_count": exclaims,
-        },
-        "score": compat_score,
+        "register": register, "zh_chars": zh_chars, "signal_count": len(signals), "has_reader_leak": leak_cnt > 0,
+        "signals": signals, "reading_prompts": reading_prompts,
+        "metrics": {"sentence_count": len(sents), "sentence_cv": cv, "semicolon_per_1k": semi_per_k, "dash_per_1k": dash_per_k, "exclaim_count": exclaims},
+        "score": max(0.0, round(100.0 - (len(signals) - leak_cnt) * 4.5 - leak_cnt * 15.0, 1)),
         "score_note": "surface_signals_only_not_quality",
     }
