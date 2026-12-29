@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from renhua import __version__, audit_ledger, build_brief, diff_facts, init_ledger, learn_edits, log_chapter, scan_signals
+from renhua import __version__, audit_ledger, build_brief, diff_facts, init_ledger, learn_edits, log_chapter, scan_signals, vault_add, vault_pick, vault_stats
 from renhua.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,17 @@ class TestRenhuaCore(unittest.TestCase):
         kinds = {s["kind"] for s in rep["signals"]}
         self.assertTrue({"fiction_cliche", "animal_simile", "opener_repeat", "cross_para_echo"}.issubset(kinds))
 
+    def test_context_keeps_dialogue_and_parallel_records_separate(self):
+        quote = "“再说一遍。雨停以前，咱们谁都不能把这盏灯从门口的石头上拿下来。”"
+        records = "记录甲组开始时间。\n\n记录乙组开始时间。\n\n记录丙组开始时间。"
+        refrain = "我在岸上等。\n\n我在桥上等。\n\n我在车站等。"
+        for reg in ("book", "fiction", "readaloud"):
+            report = scan_signals(quote + "\n\n隔了几天。\n\n" + quote, reg)
+            self.assertNotIn("cross_para_echo", {s["kind"] for s in report["signals"]})
+        for reg in ("tech", "chat", "seminar", "social", "book"):
+            self.assertNotIn("opener_repeat", {s["kind"] for s in scan_signals(records, reg)["signals"]})
+        self.assertIn("opener_repeat", {s["kind"] for s in scan_signals(refrain, "fiction")["signals"]})
+
     def test_learn_edits_and_cli_learn(self):
         draft = "好问题！让我们先看看背景。超时是因为拉取思源宋体卡了 12 秒。他感到一阵心酸。"
         edited = "超时是因为拉取思源宋体卡了 12 秒，直接撞上了 15 秒超时线。他把烟掐了，又点了一根。"
@@ -81,6 +92,19 @@ class TestRenhuaCore(unittest.TestCase):
             e_p.write_text(edited, encoding="utf-8")
             self.assertEqual(main(["learn", str(d_p), str(e_p), "--out", str(o_p)]), 0)
             self.assertIn("他把烟掐了，又点了一根。", o_p.read_text(encoding="utf-8"))
+
+    def test_local_vault_register_isolation_and_diverse_mold_pick(self):
+        with tempfile.TemporaryDirectory() as td:
+            vdb = Path(td) / "vault.db"
+            vault_add("book", "房间里没有窗户，也没有挂钟。桌上的筹码刚好二十亿日元。", "融化01", "现场处境", vdb)
+            vault_add("book", "翻开调查报告第七页，二十六笔借款的日期排成一列。", "融化07", "账单切入", vdb)
+            vault_add("social", "水池边只换了三个字，两周多用了四成半洗手液。", "洗手帖", "反差起手", vdb)
+            self.assertEqual(vault_stats(vdb)["book"], {"count": 2, "molds": 2})
+            picked = vault_pick("book", n=2, seed=7, db_path=vdb)
+            self.assertEqual(len(picked), 2)
+            self.assertEqual({p["mold"] for p in picked}, {"现场处境", "账单切入"})
+            self.assertTrue(all(p["register"] == "book" for p in picked))
+            self.assertEqual(main(["vault", "pick", "--register", "book", "-n", "1", "--db", str(vdb)]), 0)
 
     def test_cli_check_and_legacy_scan_alias(self):
         with tempfile.TemporaryDirectory() as td:

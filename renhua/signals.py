@@ -59,7 +59,7 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
         if is_story:
             for w in FICTION_CLICHES:
                 if w in masked:
-                    add(line_no, "fiction_cliche", w, "改为身体受力、动作停顿或中性『说』(B5-B8)", line)
+                    add(line_no, "fiction_cliche", w, "看这处反应有没有说明人物状态或动作后果。有用就留，别凭空补动作。", line)
         for kind, hint, pat in PATTERNS:
             for m in pat.finditer(masked):
                 add(line_no, kind, m.group(0)[:24], hint, line)
@@ -78,18 +78,23 @@ def scan_signals(text: str, register: str = "book", reader_mode: bool = False) -
         add(1, "dash_dense", f"{dash_per_k}/千字", "破折号偏多，解释说明处改用逗号或正常断句 (R4/B2)")
 
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose) if p.strip() and not p.strip().startswith(("#", "|", ">", "- ", "* ")) and not re.match(r"^\d+[.、]", p.strip())]
-    for i in range(len(paragraphs) - 2):
-        a, b, c = paragraphs[i], paragraphs[i + 1], paragraphs[i + 2]
+    story = paragraphs if is_story else []
+    for a, b, c in zip(story, story[1:], story[2:]):
         tok = a[0] if (a[0] in "他她你我" and a[0] == b[0] == c[0]) else (a[:2] if (re.match(r"^[\u4e00-\u9fff]{2}$", a[:2]) and not a.startswith("第") and a[:2] == b[:2] == c[:2]) else "")
         if tok:
-            add(0, "opener_repeat", tok, "连续 3 段以同一代词或词头起笔 (B8)，建议单主语统领或换切口", a)
+            add(0, "opener_repeat", tok, "相邻段落起笔相同。读起来生硬才合并，有意强调或需要点清人物时保留。", a)
             break
     seen_s, echoed = set(), set()
     for p in paragraphs:
-        for s in {x.strip().strip('“”「」"') for x in re.split(r"[。！？!?\n]+", p) if len(re.findall(r"[\u4e00-\u9fff]", x)) >= 22}:
+        # Exclude quoted material before splitting so punctuation inside speech cannot leak into narration.
+        narration = re.sub(r'“[^”]*”|「[^」]*」|"[^"]*"', '\n', p)
+        sentences = dict.fromkeys(x.strip() for x in re.split(r"[。！？!?\n]+", narration))
+        for s in sentences:
+            if len(re.findall(r"[\u4e00-\u9fff]", s)) < 22:
+                continue
             if s in seen_s and s not in echoed:
                 echoed.add(s)
-                add(0, "cross_para_echo", s[:16] + "…", "跨段整句重复出现 (B7)，非刻意回环请删去重述", s)
+                add(0, "cross_para_echo", s[:16] + "…", "这句话在多段出现。先检查是否用于对照、呼应或独立摘要，再决定是否删去。", s)
             seen_s.add(s)
 
     sents = [s.strip() for s in re.split(r"[。！？!?\n]+", "\n".join(paragraphs)) if len(s.strip()) >= 6]

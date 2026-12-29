@@ -1,7 +1,6 @@
-# renhua 项目资料
+﻿# renhua 椤圭洰璧勬枡
 
-- [酒馆预设和中文改稿工具](rp-writing.md) · 2026-12-29。25 个来源、许可核对、三篇试改。候选方法未加入默认技能。
-- [已有评测和版本记录](../evaluation.md)
-- [当前改稿说明](../../SKILL.md)
+- [閰掗棰勮鍜屼腑鏂囨敼绋垮伐鍏穄(rp-writing.md) 路 2026-12-29銆?5 涓潵婧愬拰鏃╂湡璇曟敼銆倂0.8 宸叉帴鍏缁勫悎鏀圭](../../references/selective-edit.md)锛孾涓夌粍璇曡璁板綍](selective-trial.md)璇存槑娴嬭瘯鑼冨洿銆?- [宸叉湁璇勬祴鍜岀増鏈褰昡(../evaluation.md)
+- [褰撳墠鏀圭璇存槑](../../SKILL.md)
 
-本地记录以 `data/renhua_arena.db` 为准。运行 `python tools/arena_db.py lit RPstudy` 查这次新增的 21 项，运行 `python tools/arena_db.py lit` 查全部。资料通过 `python tools/arena_db.py import <文件>` 更新。本次来源和试改快照在 decisions 表的 `rp_public_sources_20261229` 记录中。数据库仅保存在本机。
+鏈湴璁板綍浠?`data/renhua_arena.db` 涓哄噯銆傝繍琛?`python tools/arena_db.py lit RPstudy` 鏌ヨ繖娆℃柊澧炵殑 21 椤癸紝杩愯 `python tools/arena_db.py lit` 鏌ュ叏閮ㄣ€傝祫鏂欓€氳繃 `python tools/arena_db.py import <鏂囦欢>` 鏇存柊銆傛湰娆℃潵婧愬拰璇曟敼蹇収鍦?decisions 琛ㄧ殑 `rp_public_sources_20261229` 璁板綍涓€傛暟鎹簱浠呬繚瀛樺湪鏈満銆?
