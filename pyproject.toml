@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "renhua"
-version = "0.4.0"
+version = "0.5.0"
 description = "把中文写清楚、讲自然的写作技能与极简事实核对工具"
 readme = "README.md"
 requires-python = ">=3.9"

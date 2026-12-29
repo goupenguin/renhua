@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>人话 · renhua v0.1 — 中文写作技能与硬事实核对</title>
+  <title>人话 · renhua v0.5 — 中文写作技能、三拍盲读精修与十万字整书账本</title>
   <style>
     :root {
       --bg: #faf8f5;
@@ -103,13 +103,14 @@
 </head>
 <body>
 <main>
-  <h1>人话 · renhua <span style="font-size:0.95rem;color:var(--muted);font-weight:400;">v0.1.0</span></h1>
-  <p class="sub">把中文写清楚、讲自然的写作技能与极简硬事实核对工具。不拿规则分评判文笔，既洗掉官腔与生造黑话，也防省过头写成电报哑谜腔。</p>
+  <h1>人话 · renhua <span style="font-size:0.95rem;color:var(--muted);font-weight:400;">v0.5.0</span></h1>
+  <p class="sub">把中文写清楚、讲自然的写作技能、三拍盲读精修流与十万字整书连续性账本。核心技能 ≤1,600 字，Python 全包 ≤500 行纯标准库，不拿规则分评判文笔。</p>
   <p class="links">
     <a href="https://github.com/goupenguin/renhua">GitHub 仓库</a>
     <a href="https://github.com/goupenguin/renhua/blob/main/SKILL.md">SKILL.md</a>
-    <a href="https://github.com/goupenguin/renhua/blob/main/references/negative-patterns.md">六类高级 AI 腔负面标本</a>
-    <a href="https://github.com/goupenguin/renhua/blob/main/docs/evaluation.md">60 场跨模型盲审报告</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/references/polish-workflow.md">三拍盲读精修工作流</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/references/book-scale-100k.md">十万字整书账本</a>
+    <a href="https://github.com/goupenguin/renhua/blob/main/docs/evaluation.md">156 场跨模型双盲报告</a>
   </p>
 
   <h2>一、本地浏览器硬事实与表面路标核对（零上传）</h2>
@@ -144,13 +145,13 @@
 
   <div class="card">
     <div class="prompt-header">
-      <strong>2. 改稿重讲（不丢事实分寸）</strong>
+      <strong>2. 改稿与单篇写作（三切口选一，不丢事实分寸）</strong>
       <button class="secondary" type="button" onclick="copyPre('p2', this)">复制</button>
     </div>
-    <pre id="p2">请把下面这段话改成清楚、自然的中文，直接交付改好的正文：
-1. 先记下原文里的数字、单位、时间、专名、直接引语、代码命令、消息来源（谁说的）以及“约、至少、可能、仅、计划、尚未”等限制词，改完一项都不能丢。直接给原数字（别自己心算放大成“近一倍”），不替没实测的方案打包票，尚未坐实或后文有反转的解释要标清“当时研究者推测”。
-2. 整段读着绕口或像哑谜时，把原稿放一边，按读者最想弄明白的先后顺序看着事实重讲。省字以顺口不歧义为界（别把“路口没探头，原因还没查清”硬砍成“路口探头还没查清”，也别为了躲套话硬凑生硬的动宾搭配）。比较句两头保持同类对齐。打比方明写“像……一样”，别硬拼新名词，也别硬塞方言俗语或成语。朗读稿遇连续动作及时断句，人物说话单独起句。
-3. 写完从中间段读到结尾，检查每段最后一句：如果删掉它既不漏条件也不少事实、只是在替读者总结人生道理或押“越…越…”韵脚，整句删掉。</pre>
+    <pre id="p2">请按下面三步把材料写成清楚、耐读的中文，只交付最终定稿正文：
+1. 先锁死原文里的数字、单位、时间、专名、直接引语、代码命令、消息来源，以及“部分、约、至少、可能、仅、同时、计划、尚未”等范围与限制词。直接给原数字（别心算放大成“近一倍”），别把并列指标硬改成“其中”或“先…再…”，尚未坐实或后文有反转的解释标清“当时研究者推测”。
+2. 通识文章与短帖别用空泛总论或“19XX 年，某大学……”平庸开篇：先在内部试写 3 种不同切口（①器物/单据特写；②现场两难动作；③常识与硬数据对撞），挑画面最实的 1 个往下顺推，少排“第一、第二”提纲队列。技术排障文档则直接按线上故障现象、触发条件与命令分条列清，禁小说惊悚悬念腔。省字以顺口不歧义为界，比较句两头同类对齐，打比方明写“像……一样”，不硬拼生造复合词。
+3. 三千字以上长文按事实密度定长短，每段推进新事实，核准跨段时间算术与单位换算，严禁在篇尾加“把上面几个例子串起来看”的总复习段；每段末句只要不含新事实或必要条件，纯属总结道理就整句删掉。</pre>
   </div>
 
   <div class="card">
@@ -159,9 +160,9 @@
       <button class="secondary" type="button" onclick="copyPre('p3', this)">复制</button>
     </div>
     <pre id="p3">请把下文当成你第一次读到的文章，只看正文，不替作者脑补：
-1. 先用三句自己的话说清：文中讲了谁做了什么事、前提或适用边界是什么、结果怎样（保留“可能、约、仅、计划”等分寸，没交代清楚的直接写“正文未交代”）。
-2. 摘出让你停下来倒回去重读、指代不清、前后口径打架（如前文把推测写成既定原因、后文又说未能复现）、或者生活中没人这么说话的原句，简短说明卡在哪儿。
-3. 标出哪一段的最后一句删掉也完全不影响理解。只挑刺，不用替我重写全文。</pre>
+1. 【三句复述】用三到四句自己的话说清：文中讲了谁做了什么事、前提或适用边界是什么、结果怎样（保留“可能、约、仅、计划、尚未”等分寸，没交代清楚的直接写“正文未交代”）。
+2. 【卡壳与口径冲突】逐段默读，摘出让你停下来倒回去重读、指代不清、前后口径或时间算术打架、或者生活中没人这么说话的原句，简短说明卡在哪儿。
+3. 【中腹注水与段尾冗余】重点看全文第 40%～80% 的中间段落，标出没有推进新事实的车轱辘重复段，以及删掉也不少任何信息的段尾总结句。只挑刺，不用替我重写全文。</pre>
   </div>
 </main>
 
