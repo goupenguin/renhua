@@ -82,6 +82,26 @@ CREATE TABLE IF NOT EXISTS decisions (
     evidence TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS literature_vault (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('paper', 'github_repo', 'linguistics', 'postmortem_trap')),
+    title TEXT NOT NULL,
+    authors_or_org TEXT NOT NULL,
+    year_or_venue TEXT NOT NULL,
+    url_or_ref TEXT NOT NULL,
+    core_finding TEXT NOT NULL,
+    anti_overfit_rule TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS literature_vault_fts USING fts5(
+    id UNINDEXED,
+    title,
+    authors_or_org,
+    core_finding,
+    anti_overfit_rule
+);
 """
 
 
@@ -167,9 +187,38 @@ def log_decision(conn: sqlite3.Connection, phase: str, summary: str, evidence: s
     )
 
 
+def upsert_literature(conn: sqlite3.Connection, item: dict) -> None:
+    ts = now_iso()
+    conn.execute(
+        """
+        INSERT INTO literature_vault
+        (id, kind, title, authors_or_org, year_or_venue, url_or_ref, core_finding, anti_overfit_rule, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            kind=excluded.kind,
+            title=excluded.title,
+            authors_or_org=excluded.authors_or_org,
+            year_or_venue=excluded.year_or_venue,
+            url_or_ref=excluded.url_or_ref,
+            core_finding=excluded.core_finding,
+            anti_overfit_rule=excluded.anti_overfit_rule
+        """,
+        (
+            item["id"], item["kind"], item["title"], item["authors_or_org"],
+            item["year_or_venue"], item["url_or_ref"], item["core_finding"], item["anti_overfit_rule"], ts,
+        ),
+    )
+    conn.execute("DELETE FROM literature_vault_fts WHERE id = ?", (item["id"],))
+    conn.execute(
+        "INSERT INTO literature_vault_fts (id, title, authors_or_org, core_finding, anti_overfit_rule) VALUES (?, ?, ?, ?, ?)",
+        (item["id"], item["title"], item["authors_or_org"], item["core_finding"], item["anti_overfit_rule"]),
+    )
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     conn = connect(args.db)
     spec_n = conn.execute("SELECT COUNT(*) FROM negative_specimens").fetchone()[0]
+    lit_n = conn.execute("SELECT COUNT(*) FROM literature_vault").fetchone()[0]
     task_rows = conn.execute("SELECT split, register, COUNT(*) AS c FROM arena_tasks GROUP BY split, register ORDER BY split, register").fetchall()
     gen_n = conn.execute("SELECT COUNT(*) FROM arena_generations").fetchone()[0]
     verdict_rows = conn.execute(
@@ -178,6 +227,7 @@ def cmd_status(args: argparse.Namespace) -> None:
     decisions = conn.execute("SELECT id, phase, summary, created_at FROM decisions ORDER BY id DESC LIMIT 8").fetchall()
 
     print(f"Renhua Arena DB: {args.db}")
+    print(f"  Literature & repos : {lit_n}")
     print(f"  Negative specimens : {spec_n}")
     print("  Arena tasks        :")
     for r in task_rows:
@@ -219,10 +269,36 @@ def cmd_import(args: argparse.Namespace) -> None:
             upsert_specimen(conn, sp)
         for tk in payload.get("tasks", []):
             upsert_task(conn, tk)
+        for lit in payload.get("literature", []):
+            upsert_literature(conn, lit)
         if payload.get("decision"):
             d = payload["decision"]
             log_decision(conn, d["phase"], d["summary"], d["evidence"])
-    print(f"Imported {len(payload.get('specimens', []))} specimens, {len(payload.get('tasks', []))} tasks.")
+    print(
+        f"Imported {len(payload.get('specimens', []))} specimens, "
+        f"{len(payload.get('tasks', []))} tasks, {len(payload.get('literature', []))} literature entries."
+    )
+
+
+def cmd_lit_search(args: argparse.Namespace) -> None:
+    conn = connect(args.db)
+    if args.query:
+        rows = conn.execute(
+            """
+            SELECT l.id, l.kind, l.title, l.year_or_venue, l.core_finding, l.anti_overfit_rule
+            FROM literature_vault_fts f
+            JOIN literature_vault l ON l.id = f.id
+            WHERE literature_vault_fts MATCH ?
+            ORDER BY l.id
+            """,
+            (args.query,),
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT id, kind, title, year_or_venue, core_finding, anti_overfit_rule FROM literature_vault ORDER BY id").fetchall()
+    for r in rows:
+        print(f"[{r['id']}] ({r['kind']} | {r['year_or_venue']}) {r['title']}")
+        print(f"  发现: {r['core_finding']}")
+        print(f"  防过拟合工程约束: {r['anti_overfit_rule']}\n")
 
 
 def cmd_record_decision(args: argparse.Namespace) -> None:
@@ -252,6 +328,10 @@ def main() -> None:
     sp_d.add_argument("--summary", required=True)
     sp_d.add_argument("--evidence", required=True)
     sp_d.set_defaults(func=cmd_record_decision)
+
+    sp_l = sub.add_parser("lit")
+    sp_l.add_argument("query", nargs="?", default="")
+    sp_l.set_defaults(func=cmd_lit_search)
 
     args = p.parse_args()
     args.func(args)

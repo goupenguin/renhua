@@ -78,7 +78,7 @@ def diff_facts(source_text: str, revised_text: str) -> dict:
     dropped_links = [u for u in src["links"] if u not in revised_text]
     dropped_hedges = [{"group": g, "source_words": sorted(set(w))} for g, w in src["hedges"].items() if g not in rev["hedges"]]
     hard = bool(dropped_numbers or dropped_quotes or dropped_code or dropped_links)
-    notes = bool(added_numbers or dropped_cn or dropped_hedges)
+    notes = bool(dropped_cn or dropped_hedges)
     return {
         "clean": not (hard or notes),
         "hard_alerts": hard,

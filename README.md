@@ -1,6 +1,6 @@
-# 人话 · renhua (v0.5)
+# 人话 · renhua (v0.6)
 
-把中文写清楚、讲自然的写作技能（Agent Skill）、三拍盲读精修工作流与十万字整书连续性账本。
+防跨体裁串味、防规则过拟合的中文自然表达技能（Agent Skill）、目标读者耳朵试读工作流与十万字整书连续性账本。
 
 > **难读的写法**
 > 外科医生的脑容量不是保险箱，记忆褶皱会漏项。2008 年世卫组织在 8 家医院塞进一张 19 项核对表，追踪 7688 例成人非心脏手术。这张纸只是低成本的注意力锚点。结果 30 天内住院死亡率从 1.5% 掉到 0.8%，并发症从 11.0% 降到 7.0%。越简单的规矩，越考验场域里的真敬畏。
@@ -10,31 +10,31 @@
 
 “成人非心脏手术”的范围不能丢，四个数字也不能变；至于“记忆褶皱”“注意力锚点”和结尾的口号，全拿掉反而更好懂。
 
-[在线核对与提示词复制](https://goupenguin.github.io/renhua/) · [核心技能](SKILL.md) · [网页聊天提示词](PROMPT.md) · [跨模型双盲评测报告](docs/evaluation.md)
+[在线核对与提示词复制](https://goupenguin.github.io/renhua/) · [核心技能](SKILL.md) · [网页聊天提示词](PROMPT.md) · [评测与防过拟合复盘](docs/evaluation.md)
 
 ---
 
-## 核心设计：代码做减法，算力花在真盲读与整书账本上
+## 为什么升级到 `v0.6`：防住“AI 裁判满分、真人看不懂”的第二代过拟合
 
-很多“去 AI 味”工具靠列几千条禁词表、算四字成语配额、设 88 分及格线，结果逼着模型写出了没有禁用词、却让人每句都要猜主语的**电报哑谜腔**；而一旦拉长到三四千字单章或十万字书稿，单靠提示词又会出现**中段车轱辘注水、篇尾总复习、老熟人反复重新介绍、全书二十章同一个年份开头**。
+在 `v0.1 → v0.5` 演进中，我们曾靠跨模型双盲评测刷出过 `24 胜 0 负` 的账面成绩，但真人盲测一眼揪出了**闭环规则叠加与 AI 裁判自嗨**带来的新病灶：为了躲几十条禁令、讨好爱挑刺的机器评委，模型退化出了**缺三秒常识底图就冷甩十几个缩写、25 字超长“……的”英译中定语链、居高临下的知乎顾问腔，以及“四舍五入到十位数”这类活人绝不会写的防杠免责补丁**。
 
-`renhua v0.5` 严守两条硬红线（写进单测自动门禁：**核心技能 `SKILL.md ≤ 1600` 汉字，Python 全包 `≤ 500` 行纯标准库**），把功夫花在三件实测管用的事上：
+结合 2024～2026 语域分析（Yang & Carpuat 2025）、英译中翻译腔消除（ACL 2025 *Lost in Literalism*）、局部跨度微创修稿（Chakrabarty et al. 2025）与开源社区的“无菌室防退化”经验，`renhua v0.6` 进一步收紧两条硬红线（写进单测门禁：**核心技能 `SKILL.md ≤ 1350` 汉字，Python 全包 `≤ 500` 行纯标准库**），确立四项核心机制：
 
-1. **双挡位写作与三拍盲读精修流（[SKILL.md](SKILL.md) / [polish-workflow.md](references/polish-workflow.md)）**
-   - **日常挡**：普通问答和工作沟通直接给结果、依据和待定边界，零额外耗时。
-   - **精修挡（三拍工作流）**：① **三切口起手竞稿**（器物单据 / 现场两难 / 硬数据对撞三选一，掐掉平庸开头；技术排障文档则直接按故障现象分条列清）→ ② **异构空白子代理零背景盲读**（三句复述查漏条件 + 3,000 字长章中腹 40%～80% 逐段新事实增量抽检）→ ③ **靶向缝合与机械事实锁**（只对病灶动刀，禁推倒瞎改全文）。
-2. **十万字整书连续性账本（`renhua ledger`，[book-scale-100k.md](references/book-scale-100k.md)）**
-   - 内置轻量 SQLite 整书账本：每章动笔前 `renhua ledger brief` 输出约 400 字前情简报（近 3 章切口防撞、全书锁定译名与双币汇率口径、已出场人物免重介、已封存比喻禁复用）；写完 `renhua ledger audit` 自动横排全书各章首句并拦截跨章撞车。
-3. **确定性硬事实核对器（`renhua check / diff`）**
-   - 只干程序 100% 稳的机械活：核对改稿前后**数字、百分比、直接引语、代码命令、链接**和**“部分 / 约 / 可能 / 仅 / 同时 / 计划 / 尚未”等限定词组**有没有丢，拦截漏进读者正文的后台工具词。不做脆弱的主宾语义正则猜测，不拿规则分冒充好文章裁判。
+1. **双旋钮路由 + 六体裁真迹物理隔离（防鸡同鸭讲、防跨文体串味）**
+   - **旋钮一（对齐读者底图）**：给大众、学生或跨团队同事看时，前两句先搭清**三秒能看懂的现场或物理死结**（辅以日常体感尺度参照），最后再挂专业术语；给同工种老手看排障手册则省掉比方直列命令。
+   - **旋钮二（单体裁隔离加载）**：将非虚构长书（`book`）、科学论文讲课（`seminar`）、微博短帖（`social`）、技术复盘/速查（`tech`）、日常沟通与熟人支招（`chat`）、有声朗读（`readaloud`）拆为 6 份独立标杆，**每次动笔只读匹配的 1 份**，彻底杜绝拿长书笔法写微博、拿顾问口吻聊家常。
+2. **先放开写活 + 顺口好句保护锁（告别无菌室翻译腔）**
+   - 初稿动笔时不背禁词表；定稿出声念一遍，**凡是一眼能看懂、念着像活人顺嘴说的话一字不改**，只对超长“……的”翻译腔定语、知乎顾问腔/角色穿帮话、防杠补丁词和公文套话做局部微创替换。
+3. **目标读者耳朵试读（充裕 Token 花在单篇做深，不搞 AI 评委闭环刷分）**
+   - 重要文稿由空白异构子代理扮演**真实目标读者**（如不懂底层内核的隔壁组工程师、第一次翻书的读者），只查“哪儿缺底图没看懂”和“哪句念出声像翻译腔”，严禁算术吹毛求疵（见 [目标读者耳朵试读协议](references/blind-reader-protocol.md) 与 [三拍精修工作流](references/polish-workflow.md)）。
+4. **十万字整书连续性账本 + 确定性硬事实锁（`renhua ledger / check`）**
+   - SQLite 整书账本管住 10 万字书稿的跨章译名汇率、人物免重介、比喻防撞与开篇轮换；`renhua check` 机械核对原稿数字、引语、代码链接与限定词零丢失（同时允许自然补充日常尺度参照）。
 
 ---
 
 ## 安装与使用
 
 ### 1. 作为 Agent Skill 安装（无需装 Python 也能用）
-
-把 `SKILL.md`、`PROMPT.md`、`references/` 和 `exemplars/` 复制进对应助手的技能目录即可（支持 Claude Code、Codex、Antigravity、Cursor、OpenClaw 等）：
 
 ```powershell
 foreach ($root in @("$HOME/.codex/skills/renhua", "$HOME/.gemini/config/skills/renhua", "$HOME/.claude/skills/renhua")) {
@@ -43,7 +43,7 @@ foreach ($root in @("$HOME/.codex/skills/renhua", "$HOME/.gemini/config/skills/r
 }
 ```
 
-如果只是在普通网页聊天窗口使用，直接打开 [PROMPT.md](PROMPT.md) 复制对应段落。
+普通网页聊天窗口直接打开 [PROMPT.md](PROMPT.md)，按当前文体只复制对应的一段。
 
 ### 2. 安装命令行核对与整书账本工具（Python ≥ 3.9，零第三方依赖）
 
@@ -66,28 +66,28 @@ renhua diff draft.md revised.md
 # 3. 十万字书稿：初始化账本 → 取下一章动笔简报 → 登记新章 → 跨章一致性审计
 renhua ledger init data/book.db --title "书名"
 renhua ledger brief data/book.db --next-ch 4
-renhua ledger log data/book.db --ch 4 --title "章标题" --mold "器物切入" \
+renhua ledger log data/book.db --ch 4 --title "章标题" --mold "现场处境" \
   --summary "本章核心推进" --file chapters/ch04.md \
   --entity "卡梅勒=英文:Colin Camerer" --metaphor "雨天顶灯熄灭" --term "损失厌恶=禁用:亏损规避"
 renhua ledger audit data/book.db --files chapters/ch01.md chapters/ch02.md chapters/ch03.md chapters/ch04.md
 ```
 
-`--register` 可选 `chat`（日常沟通）、`book`（通识长文与书稿）、`social`（社媒短文）、`readaloud`（有声朗读）、`tech`（技术说明）。输出 JSON 加 `--json`。
+`--register` 可选 `chat`（沟通与支招）、`book`（非虚构长文与书稿）、`seminar`（论文讲课）、`social`（微博短帖）、`tech`（技术复盘与速查）、`readaloud`（有声朗读）。
 
 ---
 
 ## 目录一览
 
-- [SKILL.md](SKILL.md)：核心双挡位写作与改稿技能（≤1,600 汉字红线）
-- [PROMPT.md](PROMPT.md)：网页端可直接复制的三段提示词
-- [exemplars/](exemplars/)：五种场合的高级坏稿 → 自然人话对照
-- [references/polish-workflow.md](references/polish-workflow.md)：Token 充裕时的三拍精修工作流（三切口竞稿 → 异构零背景盲读 → 靶向缝合）
-- [references/longform-momentum.md](references/longform-momentum.md)：3,000～5,000 字长章呼吸节奏、中腹防注水与跨段数字账自洽
-- [references/book-scale-100k.md](references/book-scale-100k.md)：10 万字以上多章书稿连续性账本与三章连读抽检
-- [references/blind-reader-protocol.md](references/blind-reader-protocol.md)：零背景试读者盲读标准提示词与靶向修稿表
-- [references/negative-patterns.md](references/negative-patterns.md)：六类常见高级 AI 腔负面标本拆解
-- [references/voice-slot.md](references/voice-slot.md)：本地个人口吻插槽与隐私隔离说明
-- [renhua/](renhua/)：纯标准库事实核对、表面路标扫描与整书账本包（≤500 行红线）
+- [SKILL.md](SKILL.md)：核心双旋钮路由与两步微创技能（≤1,350 汉字红线）
+- [PROMPT.md](PROMPT.md)：按体裁拆分的网页端即拷即用提示词
+- [exemplars/](exemplars/)：六种物理隔离体裁的坏稿 → 自然人话对照（`chat / social / book / seminar / tech / readaloud`）
+- [references/polish-workflow.md](references/polish-workflow.md)：防过拟合三拍精修工作流
+- [references/blind-reader-protocol.md](references/blind-reader-protocol.md)：目标读者耳朵试读协议
+- [references/longform-momentum.md](references/longform-momentum.md)：3,000～5,000 字长章中腹防注水与数字账自洽
+- [references/book-scale-100k.md](references/book-scale-100k.md)：10 万字多章书稿连续性账本规范
+- [references/negative-patterns.md](references/negative-patterns.md)：常见高级 AI 腔负面标本拆解
+- [references/voice-slot.md](references/voice-slot.md)：本机个人口吻插槽与隐私隔离说明
+- [renhua/](renhua/)：纯标准库事实核对、表面路标与整书账本包（≤500 行红线）
 
 运行测试：
 

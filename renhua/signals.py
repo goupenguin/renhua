@@ -4,7 +4,7 @@ import math
 import re
 from .facts import strip_protected
 
-REGISTERS = ("chat", "book", "social", "readaloud", "tech")
+REGISTERS = ("chat", "book", "seminar", "social", "readaloud", "tech")
 LEGIT_TERMS = (
     "闭环控制", "控制闭环", "反馈闭环", "闭环系统",
     "数据颗粒度", "时间颗粒度", "统计颗粒度", "机器人抓手", "机械抓手", "机械臂抓手",

@@ -15,8 +15,9 @@ class TestRenhuaCore(unittest.TestCase):
         total_py_lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (ROOT / "renhua").glob("*.py"))
         self.assertLessEqual(total_py_lines, 500, f"renhua/*.py exceeded 500-line redline: {total_py_lines}")
         skill_rep = scan_signals((ROOT / "SKILL.md").read_text(encoding="utf-8"), register="tech")
-        self.assertLessEqual(skill_rep["zh_chars"], 1600, f"SKILL.md exceeded 1600 zh chars: {skill_rep['zh_chars']}")
+        self.assertLessEqual(skill_rep["zh_chars"], 1350, f"SKILL.md exceeded 1350 zh chars: {skill_rep['zh_chars']}")
         self.assertEqual(skill_rep["signal_count"], 0)
+        self.assertEqual(scan_signals("先看极端情况，再命名机制。", register="seminar")["register"], "seminar")
 
     def test_diff_preserves_synonym_hedges_and_catches_dropped_numbers(self):
         src = "据印厂反馈，首批约 300 册仅计划在周六试印，耗时 12.5%。参见 [说明](https://example.com/a) 与 `app.db`。"
@@ -31,10 +32,12 @@ class TestRenhuaCore(unittest.TestCase):
         self.assertIn("https://example.com/a", res_bad["dropped_links"])
         self.assertEqual({g["group"] for g in res_bad["dropped_hedge_groups"]}, {"约数估算", "排他限制", "计划未定"})
 
-    def test_diff_does_not_lock_metaphor_measure_words(self):
-        src = "他给周末装上了一块时间插座，在晚 8 点关门。"
-        rev = "周末改为晚 8 点关门。"
-        self.assertTrue(diff_facts(src, rev)["clean"])
+    def test_diff_does_not_lock_metaphor_measure_words_and_allows_scale_anchors(self):
+        src = "他给周末装上了一块时间插座，在晚 8 点关门，亏损 1200 万美元。"
+        rev = "周末改为晚 8 点关门，亏损 1200 万美元（相当于当地约 240 名普通职员干一年）。"
+        res = diff_facts(src, rev)
+        self.assertTrue(res["clean"])
+        self.assertIn("240", res["added_numbers"])
 
     def test_signals_exempt_legit_tech_terms_and_flag_slop(self):
         clean_tech = "机器人抓手通过闭环控制调节力度，统计颗粒度精确到 10ms。"
