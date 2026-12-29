@@ -165,7 +165,13 @@ function extractQuotes(s) {
   let m; while ((m = re.exec(s)) !== null) out.push((m[1] || m[2]).trim());
   return out;
 }
-function splitSents(t) { return t.split(/(?<=[。！？!?])\s*|\n+/).map(x => x.trim()).filter(Boolean); }
+// Keep separators with the preceding sentence so joining the rows preserves the draft.
+function splitSents(t) {
+  return t.match(/[^。！？!?\n]*(?:[。！？!?]+[”’」』"]*[ \t]*\n*|\n+)|[^。！？!?\n]+$/g) || [];
+}
+function escapeText(t) {
+  return t.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
 function sim(a, b) {
   if (!a || !b) return 0;
   const sa = new Set([...a]), sb = new Set([...b]);
@@ -211,21 +217,21 @@ function renderDiff() {
       const tag = r.kind === "delete" ? "删句" : (r.kind === "insert" ? "新增句" : "改写句");
       const status = r.useOld ? "已撤回用原句" : "当前用改稿";
       div.innerHTML = `<div class="diff-head"><span>[${tag}] ${status}</span><button type="button" class="secondary mini">${r.useOld ? "恢复改稿句" : "↩ 撤回用原句"}</button></div>` +
-        (r.before ? `<div class="diff-old" style="${r.useOld ? 'text-decoration:none;font-weight:600;color:#1f2328;' : ''}">原：${r.before}</div>` : "") +
-        (r.after ? `<div class="diff-new" style="${r.useOld ? 'text-decoration:line-through;opacity:0.55;' : ''}">改：${r.after}</div>` : "");
+        (r.before ? `<div class="diff-old" style="${r.useOld ? 'text-decoration:none;font-weight:600;color:#1f2328;' : ''}">原：${escapeText(r.before)}</div>` : "") +
+        (r.after ? `<div class="diff-new" style="${r.useOld ? 'text-decoration:line-through;opacity:0.55;' : ''}">改：${escapeText(r.after)}</div>` : "");
       div.querySelector("button").addEventListener("click", () => { r.useOld = !r.useOld; renderDiff(); });
     }
     list.appendChild(div);
   });
-  document.getElementById("finalMerged").value = diffRows.map(r => r.kind === "same" ? r.after : (r.useOld ? r.before : r.after)).filter(Boolean).join("\n");
+  document.getElementById("finalMerged").value = diffRows.map(r => r.useOld ? r.before : r.after).join("");
 }
 
 document.getElementById("btnCheck").addEventListener("click", () => {
-  const srcRaw = document.getElementById("srcText").value.trim();
-  const revRaw = document.getElementById("revText").value.trim();
+  const srcRaw = document.getElementById("srcText").value;
+  const revRaw = document.getElementById("revText").value;
   const box = document.getElementById("outBox");
   box.style.display = "block";
-  if (!revRaw) { box.className = "result warn"; box.textContent = "请先在右侧填入改写稿。"; return; }
+  if (!revRaw.trim()) { document.getElementById("revertSection").style.display = "none"; box.className = "result warn"; box.textContent = "请先在右侧填入改写稿。"; return; }
   const rev = stripProtected(revRaw);
   const masked = rev.prose.replace(/“[^”\n]{1,120}”|「[^」\n]{1,120}」/g, " ");
   const notes = [];
@@ -234,9 +240,9 @@ document.getElementById("btnCheck").addEventListener("click", () => {
   if (/(?:不是|并非)[^。！？\n]{1,28}(?:而是|更是)/.test(masked)) notes.push("句式模具：含「不是…而是…」，看能否直接讲实际是什么");
   if (/(?:表面[上是]?|看似)[^。！？\n]{1,24}(?:本质[上是]?|实则)/.test(masked)) notes.push("句式模具：含「表面…本质…」，建议直接摆证据");
 
-  if (srcRaw) {
-    const src = stripProtected(srcRaw), normRev = revRaw.replace(/,/g, "");
-    const droppedNums = extractNums(src.prose).filter(n => !normRev.includes(n));
+  if (srcRaw.trim()) {
+    const src = stripProtected(srcRaw), revisedNumbers = new Set(extractNums(rev.prose));
+    const droppedNums = extractNums(src.prose).filter(n => !revisedNumbers.has(n));
     if (droppedNums.length) notes.push(`⚠️ 原稿数字在改稿中未找到：${droppedNums.join(", ")}`);
     const droppedQuotes = extractQuotes(src.prose).filter(q => !revRaw.includes(q));
     if (droppedQuotes.length) notes.push(`⚠️ 原稿直接引语发生变动：「${droppedQuotes.join("」「")}」`);
@@ -258,7 +264,7 @@ document.getElementById("btnCheck").addEventListener("click", () => {
     box.innerHTML = "未发现明显的表面问题。<br><span style='color:var(--muted)'>请再对照原文确认数字属于谁，条件、否定和判断的时间有没有变化。</span>";
   } else {
     box.className = "result warn";
-    box.innerHTML = "<strong>建议复核以下位置：</strong><ul>" + notes.map(n => `<li>${n}</li>`).join("") + "</ul>";
+    box.innerHTML = "<strong>请复核这些位置</strong><ul>" + notes.map(n => `<li>${escapeText(n)}</li>`).join("") + "</ul>";
   }
 });
 
