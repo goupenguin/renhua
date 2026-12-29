@@ -8,8 +8,9 @@ from renhua.cli import main
 
 
 class TestRenhuaCore(unittest.TestCase):
-    def test_version_is_0_1_0(self):
-        self.assertEqual(__version__, "0.1.0")
+    def test_version_matches_pyproject(self):
+        pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn(f'version = "{__version__}"', pyproject)
 
     def test_diff_preserves_synonym_hedges_and_catches_dropped_numbers(self):
         src = "据印厂反馈，首批约 300 册仅计划在周六试印，耗时 12.5%。参见 [说明](https://example.com/a) 与 `app.db`。"
