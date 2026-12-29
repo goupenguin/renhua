@@ -7,15 +7,8 @@ import sqlite3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, val TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS chapters (
-    num INTEGER PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL,
-    opening_mold TEXT NOT NULL, opening_line TEXT NOT NULL, ending_line TEXT NOT NULL, chars INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS anchors (
-    kind TEXT NOT NULL CHECK (kind IN ('entity', 'metaphor', 'term')),
-    name TEXT NOT NULL, first_ch INTEGER NOT NULL, rule TEXT NOT NULL,
-    PRIMARY KEY (kind, name)
-);
+CREATE TABLE IF NOT EXISTS chapters (num INTEGER PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL, opening_mold TEXT NOT NULL, opening_line TEXT NOT NULL, ending_line TEXT NOT NULL, chars INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS anchors (kind TEXT NOT NULL CHECK (kind IN ('entity', 'metaphor', 'term')), name TEXT NOT NULL, first_ch INTEGER NOT NULL, rule TEXT NOT NULL, PRIMARY KEY (kind, name));
 """
 RE_EN_GLOSS = re.compile(r"[（(]([A-Za-z][A-Za-z .·'-]{2,45})[）)]")
 RE_YEAR_OPEN = re.compile(r"^(?:公元\s*)?\d{3,4}\s*年")
@@ -45,23 +38,16 @@ def _first_and_last_line(text: str) -> tuple[str, str, int]:
     return first_sent, (last_sents[-1][:60] if last_sents else ""), chars
 
 
-def log_chapter(
-    db_path: Path, num: int, title: str, summary: str, mold: str,
-    text: str = "", entities: list[str] = (), metaphors: list[str] = (), terms: list[str] = (),
-) -> None:
+def log_chapter(db_path: Path, num: int, title: str, summary: str, mold: str, text: str = "", entities: list[str] = (), metaphors: list[str] = (), terms: list[str] = ()) -> None:
     open_l, end_l, chars = _first_and_last_line(text)
     with closing(_open(db_path)) as conn, conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO chapters VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (num, title, summary, mold, open_l, end_l, chars),
-        )
+        conn.execute("INSERT OR REPLACE INTO chapters VALUES (?, ?, ?, ?, ?, ?, ?)", (num, title, summary, mold, open_l, end_l, chars))
         for kind, items in (("entity", entities), ("metaphor", metaphors), ("term", terms)):
             for raw in items:
                 name, _, rule = raw.partition("=")
                 name, rule = name.strip(), rule.strip()
                 old = conn.execute("SELECT first_ch FROM anchors WHERE kind=? AND name=?", (kind, name)).fetchone()
-                first_ch = min(old["first_ch"], num) if old else num
-                conn.execute("INSERT OR REPLACE INTO anchors VALUES (?, ?, ?, ?)", (kind, name, first_ch, rule))
+                conn.execute("INSERT OR REPLACE INTO anchors VALUES (?, ?, ?, ?)", (kind, name, min(old["first_ch"], num) if old else num, rule))
 
 
 def build_brief(db_path: Path, next_ch: int) -> str:
@@ -73,8 +59,7 @@ def build_brief(db_path: Path, next_ch: int) -> str:
     if recent:
         molds = [r["opening_mold"] for r in reversed(recent)]
         lines.append(f"\n## 近 {len(recent)} 章前情与开篇防撞（近期切口：{' → '.join(molds)}，本章请换不同切口）")
-        for r in reversed(recent):
-            lines.append(f"- 第 {r['num']} 章《{r['title']}》[{r['opening_mold']}]：{r['summary']}")
+        lines.extend(f"- 第 {r['num']} 章《{r['title']}》[{r['opening_mold']}]：{r['summary']}" for r in reversed(recent))
     by_kind = {k: [a for a in anchors if a["kind"] == k] for k in ("term", "entity", "metaphor")}
     if by_kind["term"]:
         lines.append("\n## 全书锁定译名、汇率与口径（严禁漂移）")
@@ -92,12 +77,8 @@ def audit_ledger(db_path: Path, chapter_texts: dict[int, str] | None = None) -> 
     with closing(_open(db_path)) as conn:
         ch_rows = [dict(r) for r in conn.execute("SELECT * FROM chapters ORDER BY num").fetchall()]
         anchors = conn.execute("SELECT * FROM anchors ORDER BY first_ch").fetchall()
-    issues: list[str] = []
-    for a, b in zip(ch_rows, ch_rows[1:]):
-        if a["opening_mold"] and a["opening_mold"] == b["opening_mold"]:
-            issues.append(f"开篇同模：第 {a['num']} 章与第 {b['num']} 章连续使用「{a['opening_mold']}」")
-    year_chs = [r["num"] for r in ch_rows if RE_YEAR_OPEN.search(r["opening_line"])]
-    if len(year_chs) >= 3:
+    issues = [f"开篇同模：第 {a['num']} 章与第 {b['num']} 章连续使用「{a['opening_mold']}」" for a, b in zip(ch_rows, ch_rows[1:]) if a["opening_mold"] and a["opening_mold"] == b["opening_mold"]]
+    if len(year_chs := [r["num"] for r in ch_rows if RE_YEAR_OPEN.search(r["opening_line"])]) >= 3:
         issues.append(f"年份起手偏密：第 {year_chs} 章首句均以年份开头，建议错开切口")
     for ch_num, txt in sorted((chapter_texts or {}).items()):
         en_hits = set(RE_EN_GLOSS.findall(txt))
@@ -107,12 +88,9 @@ def audit_ledger(db_path: Path, chapter_texts: dict[int, str] | None = None) -> 
             if a["kind"] == "metaphor" and a["name"] in txt:
                 issues.append(f"第 {ch_num} 章复用了第 {a['first_ch']} 章已封存比喻「{a['name']}」")
             elif a["kind"] == "entity" and a["name"] in txt:
-                for m in re.finditer(re.escape(a["name"]) + r"\s*[（(][A-Za-z][^）)]{2,45}[）)]", txt):
-                    issues.append(f"第 {ch_num} 章对已出场「{a['name']}」重复初见英文括注：{m.group(0)}")
+                issues.extend(f"第 {ch_num} 章对已出场「{a['name']}」重复初见英文括注：{m.group(0)}" for m in re.finditer(re.escape(a["name"]) + r"\s*[（(][A-Za-z][^）)]{2,45}[）)]", txt))
                 if a["rule"].startswith("英文:") and a["rule"][3:].strip() in en_hits:
                     issues.append(f"第 {ch_num} 章重复括注第 {a['first_ch']} 章已出场的 {a['rule'][3:].strip()}")
             elif a["kind"] == "term" and "禁用:" in a["rule"]:
-                for bad in re.split(r"[,，/、]", a["rule"].split("禁用:", 1)[1]):
-                    if bad.strip() and bad.strip() in txt:
-                        issues.append(f"第 {ch_num} 章出现禁用口径「{bad.strip()}」（应统一为「{a['name']}」）")
+                issues.extend(f"第 {ch_num} 章出现禁用口径「{b.strip()}」（应统一为「{a['name']}」）" for b in re.split(r"[,，/、]", a["rule"].split("禁用:", 1)[1]) if b.strip() and b.strip() in txt)
     return {"chapters": ch_rows, "issues": issues, "clean": not issues}

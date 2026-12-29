@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from renhua import __version__, audit_ledger, build_brief, diff_facts, init_ledger, log_chapter, scan_signals
+from renhua import __version__, audit_ledger, build_brief, diff_facts, init_ledger, learn_edits, log_chapter, scan_signals
 from renhua.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,11 +18,13 @@ class TestRenhuaCore(unittest.TestCase):
         self.assertLessEqual(skill_rep["zh_chars"], 3200, f"SKILL.md exceeded 3200 zh chars: {skill_rep['zh_chars']}")
         self.assertEqual(skill_rep["signal_count"], 0)
         self.assertEqual(scan_signals("先看极端情况，再命名机制。", register="seminar")["register"], "seminar")
+        self.assertEqual(scan_signals("他把碗扣在桌上，转身出了门。", register="fiction")["register"], "fiction")
 
     def test_diff_preserves_synonym_hedges_and_catches_dropped_numbers(self):
         src = "据印厂反馈，首批约 300 册仅计划在周六试印，耗时 12.5%。参见 [说明](https://example.com/a) 与 `app.db`。"
         good_rev = "印厂反馈说，周六只打算试印大约 300 册，耗时 12.5%。详见 [文档](https://example.com/a) 里的 `app.db`。"
         self.assertTrue(diff_facts(src, good_rev)["clean"])
+        self.assertTrue(diff_facts("这不仅影响了后台对账，而且拖慢了导出。", "后台对账和导出都受到了影响。")["clean"])
 
         bad_rev = "首批 300 册周末就会开印，耗时下降。"
         res_bad = diff_facts(src, bad_rev)
@@ -39,15 +41,46 @@ class TestRenhuaCore(unittest.TestCase):
         self.assertTrue(res["clean"])
         self.assertIn("240", res["added_numbers"])
 
-    def test_signals_exempt_legit_tech_terms_and_flag_slop(self):
-        clean_tech = "机器人抓手通过闭环控制调节力度，统计颗粒度精确到 10ms。"
+    def test_signals_exempt_legit_tech_terms_and_flag_slop_with_surgical_window(self):
+        clean_tech = "机器人抓手通过闭环控制调节力度，接口保持幂等与解耦，统计颗粒度精确到 10ms。"
         self.assertEqual(scan_signals(clean_tech, register="tech", reader_mode=True)["signal_count"], 0)
 
-        slop = "值得注意的是，这不仅赋能了全链路，而且让流程变得更加高效。参见 SKILL.md。"
+        slop = "前一句保持不动。值得注意的是，一句话总结：这不仅赋能了全链路，而且让流程变得更加高效，但这并不意味着可以跳过回归。后一句也保持不动。参见 SKILL.md。"
         rep_slop = scan_signals(slop, register="book", reader_mode=True)
         kinds = {s["kind"] for s in rep_slop["signals"]}
-        self.assertTrue({"cliche", "not_only_but", "vague_causative", "reader_leak"}.issubset(kinds))
+        self.assertTrue({"cliche", "colon_lead", "not_only_but", "vague_causative", "unasked_disclaimer", "reader_leak"}.issubset(kinds))
         self.assertTrue(rep_slop["has_reader_leak"])
+        win = next(s["window"] for s in rep_slop["signals"] if s["kind"] == "colon_lead")
+        self.assertIn("前一句保持不动。【值得注意的是", win)
+        self.assertIn("】后一句也保持不动。", win)
+
+    def test_fiction_register_isolation_and_cross_paragraph_echo(self):
+        med_lecture = "强光照射视网膜时，正常受试者会出现双侧瞳孔收缩反射。"
+        self.assertEqual(scan_signals(med_lecture, register="seminar")["signal_count"], 0)
+
+        bad_fiction = (
+            "他瞳孔猛地收缩，像受惊的小兽，沉声道：“别动。”当晚码头上的探照灯扫过潮湿的集装箱顶盖，远处传来两声闷响。\n\n"
+            "他倒吸一口凉气，空气仿佛凝固了。\n\n"
+            "他感到深深的无力感。当晚码头上的探照灯扫过潮湿的集装箱顶盖，远处传来两声闷响。"
+        )
+        rep = scan_signals(bad_fiction, register="fiction")
+        kinds = {s["kind"] for s in rep["signals"]}
+        self.assertTrue({"fiction_cliche", "animal_simile", "opener_repeat", "cross_para_echo"}.issubset(kinds))
+
+    def test_learn_edits_and_cli_learn(self):
+        draft = "好问题！让我们先看看背景。超时是因为拉取思源宋体卡了 12 秒。他感到一阵心酸。"
+        edited = "超时是因为拉取思源宋体卡了 12 秒，直接撞上了 15 秒超时线。他把烟掐了，又点了一根。"
+        res = learn_edits(draft, edited)
+        self.assertEqual(res["deleted_count"], 2)
+        self.assertEqual(res["replaced_count"], 2)
+        pairs = {(e["before"], e["after"]) for e in res["edits"] if e["op"] == "replace"}
+        self.assertIn(("他感到一阵心酸。", "他把烟掐了，又点了一根。"), pairs)
+        with tempfile.TemporaryDirectory() as td:
+            d_p, e_p, o_p = Path(td) / "draft.md", Path(td) / "edited.md", Path(td) / "learned.md"
+            d_p.write_text(draft, encoding="utf-8")
+            e_p.write_text(edited, encoding="utf-8")
+            self.assertEqual(main(["learn", str(d_p), str(e_p), "--out", str(o_p)]), 0)
+            self.assertIn("他把烟掐了，又点了一根。", o_p.read_text(encoding="utf-8"))
 
     def test_cli_check_and_legacy_scan_alias(self):
         with tempfile.TemporaryDirectory() as td:
