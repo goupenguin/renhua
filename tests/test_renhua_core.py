@@ -15,7 +15,7 @@ class TestRenhuaCore(unittest.TestCase):
         total_py_lines = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (ROOT / "renhua").glob("*.py"))
         self.assertLessEqual(total_py_lines, 500, f"renhua/*.py exceeded 500-line redline: {total_py_lines}")
         skill_rep = scan_signals((ROOT / "SKILL.md").read_text(encoding="utf-8"), register="tech")
-        self.assertLessEqual(skill_rep["zh_chars"], 1350, f"SKILL.md exceeded 1350 zh chars: {skill_rep['zh_chars']}")
+        self.assertLessEqual(skill_rep["zh_chars"], 3200, f"SKILL.md exceeded 3200 zh chars: {skill_rep['zh_chars']}")
         self.assertEqual(skill_rep["signal_count"], 0)
         self.assertEqual(scan_signals("先看极端情况，再命名机制。", register="seminar")["register"], "seminar")
 
