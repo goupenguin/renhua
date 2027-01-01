@@ -1,6 +1,6 @@
 # 可直接复制的人话提示词（v0.8 · 全场景五模式分流版）
 
-> **模型选择提醒**：中文正文写作与改稿请使用 **`GPT-6.3 Astra`、`Gemini 4 Carbon` 或 `Claude Opus / Sonnet`**，切勿使用 Grok 执笔中文成稿。不用 Agent Skills 时，按当前任务**只复制下面匹配的 1 段**发给模型即可。
+> **模型选择提醒**：所有项目、所有语言的长文起草与改稿只使用 Gemini Neon（`antigravity / gemini-4-neon`），切勿让其他模型执笔，也不要使用 Grok 写成稿。不用 Agent Skills 时，按当前任务只复制下面匹配的 1 段发给模型即可。
 
 ## 一、既有草稿微创去 AI 味（`clean` 清理模式）
 

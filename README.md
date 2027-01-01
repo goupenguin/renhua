@@ -26,7 +26,7 @@
 | 小说与对白 | 故事、绘本、剧本、RP | 参考[小说叙事与对白](references/fiction-narrative.md)，区分续写和改稿 | 说话人的习惯、节奏和视角 |
 | 诊断与亲改学习 | 挑问题、比较亲改稿 | `renhua learn` 列出实际修改 | 个人偏好留在本地，单次修改不升级为通用规则 |
 
-> **执笔模型硬约束**：中文成稿起草与改稿统一使用 `GPT-6.3 Astra`、`Gemini 4 Carbon` 或 `Claude Opus / Sonnet`，**彻底排除 Grok**（Grok 仅用于找逻辑漏洞与反例）。
+> **执笔模型硬约束**：所有项目、所有语言的长文起草、改稿与润色一律使用 Gemini Neon（`antigravity / gemini-4-neon`），彻底排除其他模型执笔。Grok 仅用于脱敏找逻辑漏洞与反例。
 
 ---
 
